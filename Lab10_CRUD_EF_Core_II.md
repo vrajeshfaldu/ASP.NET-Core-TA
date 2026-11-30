@@ -589,69 +589,6 @@ modelBuilder.Entity<Submission>(entity =>
 });
 ```
 
----
-
-## Why Do We Need These Changes?
-
-There are **two important changes**.
-
-### 1. Change the Default Status
-
-Previously, the default status was:
-
-```csharp
-.HasDefaultValue("Submitted");
-```
-
-Now it should be:
-
-```csharp
-.HasDefaultValue("Pending");
-```
-
-### Why?
-
-When a faculty member creates an assignment, the system automatically creates a submission record for every student.
-
-At that time, the student has **not submitted the assignment yet**.
-
-Therefore, the initial status should be:
-
-```text
-Pending
-```
-
-The flow is:
-
-```text
-Faculty creates assignment
-          ↓
-Submission is automatically created
-          ↓
-Student has not submitted yet
-          ↓
-Status = Pending
-```
-
----
-
-### 2. Update the Check Constraint
-
-The old constraint was:
-
-```csharp
-"[Status] IN ('Submitted', 'Graded', 'Late')"
-```
-
-It did not allow `Pending`.
-
-The new constraint is:
-
-```csharp
-"[Status] IN ('Pending', 'Submitted', 'Graded', 'Late')"
-```
-
-Now the database allows four valid statuses:
 
 | Status | Meaning |
 |---|---|
@@ -997,6 +934,62 @@ Add-Migration AddSubmissionPendingStatus
 ## Step 2 — Update Database
 
 ```powershell
+Update-Database
+```
+# Part B — Automatically Create Pending Submissions
+
+## Q2 — Pending Submissions
+
+When faculty creates an assignment, automatically create a **Submission** record for every active and non-deleted student.
+
+Initial status:
+
+```text
+Pending
+```
+
+### How to Do
+
+1. Create and save the assignment.
+2. Get all active, non-deleted students.
+3. Create one submission for each student.
+4. Set status to `Pending`.
+5. Save the submissions.
+
+```text
+Assignment Created
+       ↓
+Find Students
+       ↓
+Create Submission for Each
+       ↓
+Status = Pending
+```
+
+---
+
+# Part C — Database Configuration
+
+## Q3 — Default Status
+
+Change the default `Submission.Status` from:
+
+```text
+Submitted
+```
+
+to:
+
+```text
+Pending
+```
+
+# Migration
+
+After changing the database configuration:
+
+```powershell
+Add-Migration AddSubmissionPendingStatus
 Update-Database
 ```
 
