@@ -1,115 +1,65 @@
-# Lab 10 -- CRUD Using EF Core -- II
+# Lab 10 — CRUD Using EF Core — II
 
-## CourseHub -- ASP.NET Core Web API
+## Overview
 
-## 1. Lab Overview
+In this lab, we add **advanced functionality** to the CourseHub application using Entity Framework Core.
 
-Lab 9 covered basic EF Core CRUD: `GetAll()`, `GetById()`, `Post()`,
-`UpdateById()` and `DeleteById()`.
+The main concepts covered are:
 
-Lab 10 adds advanced functionality required by the Darshan University
-lab manual:
+1. Soft Delete
+2. Active / Inactive Users
+3. User Registration
+4. User Login
+5. User Logout
+6. Assignment Evaluation
+7. Submission Status
+8. Automatically Creating Pending Submissions
+9. Migration and Database Updates
 
-1.  Soft delete
-2.  Active/inactive user
-3.  User registration
-4.  Login
-5.  Logout
-6.  Assignment evaluation
-7.  Change submission status
-8.  When a faculty creates an assignment, automatically create a
-    submission record for every registered student with status
-    `Pending`.
+---
 
-------------------------------------------------------------------------
+# Part A — Advanced User Functionality
 
-## 2. Important Concepts
+## Q1(A) — Soft Delete
 
-### EF Core
+### What is Soft Delete?
 
-Entity Framework Core is an ORM for .NET. It lets us work with database
-tables through C# entities and `DbContext`.
+**Soft Delete** means that we do not physically remove a record from the database.
 
-``` csharp
-var users = await _context.Users.ToListAsync();
-```
+Instead, we change a column such as `IsDeleted` to `true`.
 
-### DbContext
+### Example
 
-`DbContext` is the bridge between the application and database.
+Before deletion:
 
-``` csharp
-public class CourseHubDbContext : DbContext
-{
-    public CourseHubDbContext(DbContextOptions<CourseHubDbContext> options)
-        : base(options)
-    {
-    }
+| UserId | FullName | IsDeleted |
+|---|---|---|
+| 1 | Rahul | false |
 
-    public DbSet<User> Users { get; set; }
-    public DbSet<Role> Roles { get; set; }
-    public DbSet<Course> Courses { get; set; }
-    public DbSet<Assignment> Assignments { get; set; }
-    public DbSet<Submission> Submissions { get; set; }
-}
-```
+After soft delete:
 
-### Dependency Injection
+| UserId | FullName | IsDeleted |
+|---|---|---|
+| 1 | Rahul | true |
 
-The controller receives `CourseHubDbContext` through its constructor:
+The record still exists in the database.
 
-``` csharp
-private readonly CourseHubDbContext _context;
+### Why use Soft Delete?
 
-public UsersController(CourseHubDbContext context)
-{
-    _context = context;
-}
-```
+- Preserves historical records.
+- Prevents permanent data loss.
+- Maintains relationships with other records.
+- Allows the application to identify deleted records.
 
-### Soft Delete
+### Simple Understanding
 
-Normal delete removes a row. Soft delete keeps the row and changes a
-flag:
+Think of soft delete like **putting a file in the Recycle Bin**.
 
-``` csharp
-user.IsDeleted = true;
-```
+The file still exists, but the application treats it as deleted.
 
-### Active / Inactive
+### Controller Code
 
-``` text
-IsActive = true  → active user
-IsActive = false → inactive user
-```
-
-### Submission Status
-
-For Lab 10, the implementation uses:
-
-``` text
-Pending
-Submitted
-Graded
-Late
-```
-
-`Pending` means the student has not submitted the assignment yet.
-
-------------------------------------------------------------------------
-
-# Question 1 -- Add Advanced Functionality
-
-## Q1(A) Soft Delete
-
-### Concept
-
-Soft delete does not physically remove a user. It sets `IsDeleted` to
-`true`.
-
-### Add to `UsersController`
-
-``` csharp
+```csharp
 // Soft deletes a user by setting IsDeleted to true
 [HttpDelete("soft/{id}")]
 public async Task<IActionResult> SoftDelete(int id)
@@ -127,27 +77,65 @@ public async Task<IActionResult> SoftDelete(int id)
 }
 ```
 
-### Explanation
+### Flow
 
--   `FindAsync(id)` finds the user.
--   `IsDeleted = true` performs the soft delete.
--   `SaveChangesAsync()` saves the change.
--   `NotFound()` returns 404 if the user does not exist.
+```text
+DELETE /api/Users/soft/5
+          ↓
+Find user
+          ↓
+User exists?
+     ↓ Yes       ↓ No
+Continue       404 not found
+     ↓
+IsDeleted = true
+     ↓
+SaveChangesAsync()
+     ↓
+200 OK
+```
 
-------------------------------------------------------------------------
+### Important Point
 
-## Q1(B) Active / Inactive User
+We are **not** doing:
 
-### Concept
+```csharp
+_context.Users.Remove(user);
+```
 
-`IsActive` controls whether the user is active.
+because that would permanently delete the record.
 
-### Add to `UsersController`
+---
 
-``` csharp
+# Q1(B) — Active / Inactive User
+
+## What is `IsActive`?
+
+`IsActive` tells us whether a user is currently allowed to use the application.
+
+| IsActive | Meaning |
+|---|---|
+| `true` | User is active |
+| `false` | User is inactive |
+
+### Example
+
+```csharp
+user.IsActive = false;
+
+await _context.SaveChangesAsync();
+```
+
+This makes the user inactive.
+
+### Controller Code
+
+```csharp
 // Changes the user's active or inactive status
 [HttpPut("active/{id}")]
-public async Task<IActionResult> ChangeActiveStatus(int id, bool isActive)
+public async Task<IActionResult> ChangeActiveStatus(
+    int id,
+    bool isActive)
 {
     var user = await _context.Users.FindAsync(id);
 
@@ -162,24 +150,85 @@ public async Task<IActionResult> ChangeActiveStatus(int id, bool isActive)
 }
 ```
 
-Example:
+### Example Request
 
-``` text
+```text
 PUT /api/Users/active/5?isActive=false
 ```
 
-------------------------------------------------------------------------
+This changes User `5` to inactive.
 
-## Q1(C) User Registration
+### Understanding
 
-### Concept
+There are two different concepts:
 
-Registration creates a new user. First check whether the email already
-exists.
+```text
+IsDeleted
+    ↓
+Is the record logically deleted?
 
-### Add to `UsersController`
+IsActive
+    ↓
+Can the user currently use the application?
+```
 
-``` csharp
+For example:
+
+```text
+User A
+IsDeleted = false
+IsActive = true
+→ Normal active user
+
+User B
+IsDeleted = false
+IsActive = false
+→ Existing but inactive user
+
+User C
+IsDeleted = true
+IsActive = false
+→ Logically deleted user
+```
+
+---
+
+# Q1(C) — User Registration
+
+## What is User Registration?
+
+Registration means creating a new user account.
+
+The user provides information such as:
+
+- Full Name
+- Email
+- Password
+
+The information is then stored in the `Users` table.
+
+## Registration Flow
+
+```text
+User enters details
+        ↓
+Check whether email already exists
+        ↓
+Email already exists?
+    ↓ Yes       ↓ No
+  Conflict    Create user
+                 ↓
+        IsActive = true
+        IsDeleted = false
+                 ↓
+          Save to database
+                 ↓
+             201 Created
+```
+
+## Controller Code
+
+```csharp
 // Registers a new user and checks whether the email already exists
 [HttpPost("register")]
 public async Task<IActionResult> Register(User user)
@@ -201,45 +250,50 @@ public async Task<IActionResult> Register(User user)
 }
 ```
 
-### Important points
 
-``` csharp
-FirstOrDefaultAsync()
+
+# Q1(D) — Login
+
+## What is Login?
+
+The user provides:
+
+- Email
+- Password
+
+The application checks:
+
+1. Does the user exist?
+2. Is the user deleted?
+3. Is the user active?
+4. Is the password correct?
+
+## Login Flow
+
+```text
+Email + Password
+       ↓
+Find user
+       ↓
+Check password
+       ↓
+Check IsDeleted
+       ↓
+Check IsActive
+       ↓
+Valid?
+   ↓ Yes       ↓ No
+  200 OK      401
 ```
 
-checks for an existing email.
+## Controller Code
 
-``` csharp
-Conflict()
-```
-
-returns HTTP 409.
-
-``` csharp
-StatusCode(201, user)
-```
-
-returns HTTP 201 after successful registration.
-
-> For this lab implementation, the existing password field is used
-> directly. A real production application should use secure password
-> hashing.
-
-------------------------------------------------------------------------
-
-## Q1(D) Login
-
-### Concept
-
-Login checks email and password and also prevents deleted or inactive
-users from logging in.
-
-### Add to `UsersController`
-
-``` csharp
+```csharp
 // Checks the user's email and password and performs login
 [HttpPost("login")]
-public async Task<IActionResult> Login(string email, string password)
+public async Task<IActionResult> Login(
+    string email,
+    string password)
 {
     var user = await _context.Users
         .FirstOrDefaultAsync(u =>
@@ -257,31 +311,36 @@ public async Task<IActionResult> Login(string email, string password)
 }
 ```
 
-### Flow
+Inactive users cannot log in.
 
-``` text
-Email + Password
-       ↓
-Find user
-       ↓
-Check IsDeleted
-       ↓
-Check IsActive
-       ↓
-200 OK / 401 Unauthorized
+### Result
+
+```text
+Valid user
+   ↓
+200 OK
+
+Invalid credentials
+   ↓
+401 Unauthorized
+
+Inactive user
+   ↓
+401 Unauthorized
 ```
 
-------------------------------------------------------------------------
+---
 
-## Q1(E) Logout
+# Q1(E) — Logout
 
-### Concept
+## What is Logout?
 
-For the simple lab implementation, logout returns a success message.
+Logout means ending the user's authenticated session.
 
-### Add to `UsersController`
 
-``` csharp
+## Controller Code
+
+```csharp
 // Performs logout and returns a logout success message
 [HttpPost("logout")]
 public IActionResult Logout()
@@ -290,26 +349,61 @@ public IActionResult Logout()
 }
 ```
 
-In a real JWT-based system, logout normally requires token/session
-handling.
+## Understanding
 
-------------------------------------------------------------------------
+In this simple implementation:
 
-## Q1(F) Assignment Evaluation
+```text
+POST /api/Users/logout
+        ↓
+Logout()
+        ↓
+200 OK
+```
 
-### Concept
+# Q1(F) — Assignment Evaluation
 
-When faculty evaluates a submission, update:
+## What is Assignment Evaluation?
 
--   `MarksObtained`
--   `Remarks`
--   `Status`
--   `GradedAt`
+After a student submits an assignment, faculty can evaluate the submission.
 
-### Add to `SubmissionsController`
+Faculty can provide:
 
-``` csharp
-// Evaluates a student's assignment submission by adding marks and remarks
+- Marks
+- Remarks
+- Status
+- Evaluation date
+
+For example:
+
+| SubmissionId | MarksObtained | Status |
+|---|---:|---|
+| 1 | 85 | Graded |
+
+## Evaluation Flow
+
+```text
+Student submits assignment
+          ↓
+Faculty evaluates
+          ↓
+Enter marks
+          ↓
+Enter remarks
+          ↓
+Status = Graded
+          ↓
+GradedAt = Current UTC Time
+          ↓
+Save to database
+```
+
+## Controller Code
+
+Add this method to `SubmissionsController`.
+
+```csharp
+// Evaluates a student's assignment submission
 [HttpPut("evaluate/{id}")]
 public async Task<IActionResult> Evaluate(
     int id,
@@ -332,34 +426,89 @@ public async Task<IActionResult> Evaluate(
 }
 ```
 
-### Main idea
+## Understanding
 
-``` text
-Faculty evaluates
-      ↓
-Marks + Remarks
-      ↓
-Status = Graded
-      ↓
-GradedAt = current UTC time
-      ↓
-SaveChangesAsync()
+Suppose:
+
+```text
+SubmissionId = 10
 ```
 
-------------------------------------------------------------------------
+Faculty gives:
 
-## Q1(G) Change Submission Status
+```text
+Marks = 85
+Remarks = "Good work"
+```
 
-### Concept
+The database becomes:
 
-Only allowed statuses should be stored.
+```text
+MarksObtained = 85
+Remarks = "Good work"
+Status = "Graded"
+GradedAt = current UTC time
+```
 
-### Add to `SubmissionsController`
+### Why use `DateTime.UtcNow`?
 
-``` csharp
+It stores the current time in **UTC**, which is generally preferred for storing timestamps in databases.
+
+---
+
+# Q1(G) — Submission Status
+
+## What is Submission Status?
+
+`Status` tells us the current state of a student's submission.
+
+For this lab, there are four valid statuses:
+
+| Status | Meaning |
+|---|---|
+| `Pending` | Student has not submitted yet |
+| `Submitted` | Student has submitted |
+| `Graded` | Faculty has evaluated |
+| `Late` | Student submitted late |
+
+## Submission Flow
+
+```text
+Assignment Created
+       ↓
+Pending
+       ↓
+Student submits
+       ↓
+Submitted
+       ↓
+Faculty evaluates
+       ↓
+Graded
+```
+
+
+# Q1(H) — Change Submission Status
+
+## Why Change Status?
+
+Sometimes the application needs to change the submission status manually.
+
+For example:
+
+```text
+Pending → Submitted
+Submitted → Graded
+```
+
+## Controller Code
+
+```csharp
 // Changes the status of a student's assignment submission
 [HttpPut("status/{id}")]
-public async Task<IActionResult> ChangeStatus(int id, string status)
+public async Task<IActionResult> ChangeStatus(
+    int id,
+    string status)
 {
     var validStatuses = new[]
     {
@@ -384,38 +533,325 @@ public async Task<IActionResult> ChangeStatus(int id, string status)
     return Ok(submission);
 }
 ```
+# 4. Important Database Changes
 
-### Why validate status?
+Before implementing Lab 10, we need to make changes to our existing database configuration.
 
-Without validation, someone could send:
+In Lab 7, we created the following check constraint:
 
-``` text
-Status = "ABC"
+```csharp
+entity.HasCheckConstraint(
+    "CK_Submissions_Status",
+    "[Status] IN ('Submitted', 'Graded', 'Late')"
+);
 ```
 
-Validation prevents invalid values.
+This means that the `Status` column can contain only:
 
-------------------------------------------------------------------------
+```text
+Submitted
+Graded
+Late
+```
 
-# Question 2 -- Create Pending Submissions Automatically
+However, Lab 10 introduces a new status called:
 
-## Requirement
-
-When faculty creates/uploads an assignment, all registered students
-should automatically get a record in the `Submissions` table.
-
-Initial status:
-
-``` text
+```text
 Pending
 ```
 
-### Where to add?
+Therefore, we must update the check constraint to allow `Pending`.
 
-Modify the `Post()` method in `AssignmentsController`.
+---
 
-``` csharp
-// Creates an assignment and automatically creates pending submissions for all active students
+## Update `CourseHubDbContext.cs`
+
+Find the existing `Submission` configuration inside:
+
+```csharp
+OnModelCreating()
+```
+
+Update it as follows:
+
+```csharp
+modelBuilder.Entity<Submission>(entity =>
+{
+    entity.Property(s => s.Status)
+        .HasMaxLength(50)
+        .IsRequired()
+        .HasDefaultValue("Pending");
+
+    entity.HasCheckConstraint(
+        "CK_Submissions_Status",
+        "[Status] IN ('Pending', 'Submitted', 'Graded', 'Late')"
+    );
+});
+```
+
+---
+
+## Why Do We Need These Changes?
+
+There are **two important changes**.
+
+### 1. Change the Default Status
+
+Previously, the default status was:
+
+```csharp
+.HasDefaultValue("Submitted");
+```
+
+Now it should be:
+
+```csharp
+.HasDefaultValue("Pending");
+```
+
+### Why?
+
+When a faculty member creates an assignment, the system automatically creates a submission record for every student.
+
+At that time, the student has **not submitted the assignment yet**.
+
+Therefore, the initial status should be:
+
+```text
+Pending
+```
+
+The flow is:
+
+```text
+Faculty creates assignment
+          ↓
+Submission is automatically created
+          ↓
+Student has not submitted yet
+          ↓
+Status = Pending
+```
+
+---
+
+### 2. Update the Check Constraint
+
+The old constraint was:
+
+```csharp
+"[Status] IN ('Submitted', 'Graded', 'Late')"
+```
+
+It did not allow `Pending`.
+
+The new constraint is:
+
+```csharp
+"[Status] IN ('Pending', 'Submitted', 'Graded', 'Late')"
+```
+
+Now the database allows four valid statuses:
+
+| Status | Meaning |
+|---|---|
+| `Pending` | Student has not submitted yet |
+| `Submitted` | Student has submitted the assignment |
+| `Graded` | Faculty has evaluated the submission |
+| `Late` | Student submitted after the deadline |
+
+---
+
+## Default Value vs Check Constraint
+
+These two configurations have different purposes.
+
+### `HasDefaultValue()`
+
+```csharp
+.HasDefaultValue("Pending");
+```
+
+It defines the **automatic starting value** when no status is provided.
+
+```text
+No Status Provided
+       ↓
+Default Value
+       ↓
+Pending
+```
+
+### `HasCheckConstraint()`
+
+```csharp
+entity.HasCheckConstraint(
+    "CK_Submissions_Status",
+    "[Status] IN ('Pending', 'Submitted', 'Graded', 'Late')"
+);
+```
+
+It defines the **allowed values** for the `Status` column.
+
+```text
+Status
+  ↓
+Is it Pending?
+Is it Submitted?
+Is it Graded?
+Is it Late?
+  ↓
+Yes → Allow
+No  → Reject
+```
+
+### Easy Way to Remember
+
+> **Default Value = What value should be used automatically?**
+
+> **Check Constraint = Which values are allowed?**
+
+---
+
+## Submission Status Flow
+
+```text
+Pending
+   ↓
+Student submits assignment
+   ↓
+Submitted
+   ↓
+Faculty evaluates
+   ↓
+Graded
+```
+
+If the student submits after the deadline:
+
+```text
+Pending
+   ↓
+Late
+```
+
+---
+
+## Update the Database
+
+After changing the EF Core configuration, create a new migration:
+
+```powershell
+Add-Migration AddSubmissionPendingStatus
+```
+
+Then apply the migration to the database:
+
+```powershell
+Update-Database
+```
+
+### Migration Flow
+
+```text
+Change CourseHubDbContext.cs
+          ↓
+Add-Migration
+          ↓
+Migration Created
+          ↓
+Update-Database
+          ↓
+Database Updated
+```
+
+---
+
+## Quick Revision
+
+```text
+OLD DEFAULT
+Submitted
+
+NEW DEFAULT
+Pending
+```
+
+```text
+OLD ALLOWED STATUS
+Submitted
+Graded
+Late
+```
+
+```text
+NEW ALLOWED STATUS
+Pending
+Submitted
+Graded
+Late
+```
+
+### Remember
+
+```text
+HasDefaultValue()
+        ↓
+Automatic starting value
+
+HasCheckConstraint()
+        ↓
+Allowed values
+```
+# Part B — Automatically Create Pending Submissions
+
+# Q2 — Create Pending Submissions Automatically
+
+## Requirement
+
+When faculty creates an assignment, the system should automatically create a submission record for **every active and non-deleted student**.
+
+The initial status should be:
+
+```text
+Pending
+```
+
+## Why do we need this?
+
+Suppose there are three students:
+
+```text
+Rahul
+Amit
+Priya
+```
+
+Faculty creates:
+
+```text
+Assignment 1
+```
+
+The system automatically creates:
+
+| AssignmentId | Student | Status |
+|---:|---|---|
+| 1 | Rahul | Pending |
+| 1 | Amit | Pending |
+| 1 | Priya | Pending |
+
+Now the system can track every student's submission.
+
+---
+
+# Modify `AssignmentsController`
+
+Modify the `Post()` method.
+
+```csharp
+// Creates an assignment and automatically creates
+// pending submissions for all active students
 [HttpPost]
 public async Task<IActionResult> Post(Assignment assignment)
 {
@@ -451,447 +887,118 @@ public async Task<IActionResult> Post(Assignment assignment)
 }
 ```
 
-## Explanation
 
-### Step 1 -- Save assignment
+---
 
-``` csharp
-_context.Assignments.Add(assignment);
-await _context.SaveChangesAsync();
+# Part C — Database Configuration
+
+## Q3 — Submission Default Status
+
+The `Submission.Status` property should have:
+
+```text
+Pending
 ```
 
-We save first because EF Core generates the `AssignmentId`.
+as its default value.
 
-### Step 2 -- Find students
+If the existing configuration is:
 
-``` csharp
-var students = await _context.Users
-    .Where(u =>
-        u.RoleId == 3 &&
-        u.IsActive == true &&
-        u.IsDeleted == false)
-    .ToListAsync();
-```
-
-This selects active, non-deleted students. In the seeded project data,
-`RoleId = 3` represents Student.
-
-### Step 3 -- Create one submission per student
-
-``` csharp
-foreach (var student in students)
-```
-
-The loop runs once for every student.
-
-### Step 4 -- Set Pending
-
-``` csharp
-Status = "Pending"
-```
-
-### Step 5 -- Save all submissions
-
-``` csharp
-await _context.SaveChangesAsync();
-```
-
-------------------------------------------------------------------------
-
-# 3. Update Submission Default Configuration
-
-The original configuration may contain:
-
-``` csharp
+```csharp
 modelBuilder.Entity<Submission>()
     .Property(s => s.Status)
     .HasDefaultValue("Submitted");
 ```
 
-For Lab 10's pending-submission requirement, change it to:
+change it to:
 
-``` csharp
+```csharp
 // Sets Pending as the default submission status
 modelBuilder.Entity<Submission>()
     .Property(s => s.Status)
     .HasDefaultValue("Pending");
 ```
 
-------------------------------------------------------------------------
+## Why?
 
-# 4. Update Submission Check Constraint
+Because a newly created submission should initially be:
 
-If the existing constraint is:
+```text
+Pending
+```
 
-``` csharp
+The student has not submitted the assignment yet.
+
+---
+
+# Q4 — Update Submission Check Constraint
+
+The database may have a check constraint such as:
+
+```csharp
 modelBuilder.Entity<Submission>()
     .ToTable(t => t.HasCheckConstraint(
         "CK_Submission_Status",
         "Status IN ('Submitted', 'Graded', 'Late')"));
 ```
 
-change it to:
+This does **not** allow:
 
-``` csharp
-// Allows Pending, Submitted, Graded and Late statuses
+```text
+Pending
+```
+
+Therefore, update it to:
+
+```csharp
+// Allows all valid submission statuses
 modelBuilder.Entity<Submission>()
     .ToTable(t => t.HasCheckConstraint(
         "CK_Submission_Status",
         "Status IN ('Pending', 'Submitted', 'Graded', 'Late')"));
 ```
 
-Otherwise SQL Server may reject `Pending`.
+## Understanding Check Constraint
 
-------------------------------------------------------------------------
+A check constraint tells SQL Server:
 
-# 5. Create Migration
+> Only allow values that satisfy this condition.
 
-After changing the model:
+Allowed:
 
-``` powershell
-Add-Migration AddSubmissionPendingStatus
-```
-
-Then apply it:
-
-``` powershell
-Update-Database
-```
-
-Flow:
-
-``` text
-Change model
-    ↓
-Add-Migration
-    ↓
-Migration generated
-    ↓
-Update-Database
-    ↓
-Database updated
-```
-
-------------------------------------------------------------------------
-
-# 6. Important FilePath Note
-
-The original CourseHub schema has a required `FilePath` for
-`Submission`.
-
-Question 2 creates a pending submission before the student uploads a
-file. Therefore, if `FilePath` is required/non-nullable in your
-model/database, the automatic insert may fail.
-
-Handle this according to your instructor's expected schema, for example
-by allowing `FilePath` to be nullable for pending records if your
-project permits that change.
-
-Do not silently change the original schema if your instructor expects it
-unchanged.
-
-------------------------------------------------------------------------
-
-# 7. Controller Placement Summary
-
-``` text
-Controllers/
-├── RolesController.cs
-├── UsersController.cs
-├── CoursesController.cs
-├── AssignmentsController.cs
-└── SubmissionsController.cs
-```
-
-### UsersController
-
-``` text
-SoftDelete()
-ChangeActiveStatus()
-Register()
-Login()
-Logout()
-```
-
-### AssignmentsController
-
-``` text
-Post()
-```
-
-Modify `Post()` for Question 2.
-
-### SubmissionsController
-
-``` text
-Evaluate()
-ChangeStatus()
-```
-
-------------------------------------------------------------------------
-
-# 8. HTTP Status Codes
-
-  Operation                     Status
-  ----------------------------- ------------------
-  Successful GET                200 OK
-  Successful POST               201 Created
-  Successful PUT                200 OK
-  Successful DELETE             204 No Content
-  Not found                     404 Not Found
-  Invalid input/status          400 Bad Request
-  Duplicate email               409 Conflict
-  Invalid login/inactive user   401 Unauthorized
-
-------------------------------------------------------------------------
-
-# 9. Complete Lab 10 Flow
-
-## Registration
-
-``` text
-POST /register
-      ↓
-Check email
-      ↓
-Create user
-      ↓
-201 Created
-```
-
-## Login
-
-``` text
-POST /login
-      ↓
-Check email/password
-      ↓
-Check IsDeleted
-      ↓
-Check IsActive
-      ↓
-200 OK or 401
-```
-
-## Soft Delete
-
-``` text
-DELETE /soft/{id}
-      ↓
-Find user
-      ↓
-IsDeleted = true
-      ↓
-Save
-      ↓
-200 OK
-```
-
-## Assignment Creation
-
-``` text
-Faculty creates assignment
-          ↓
-Save assignment
-          ↓
-Find active students
-          ↓
-Create Submission for each
-          ↓
-Status = Pending
-          ↓
-Save submissions
-```
-
-## Evaluation
-
-``` text
-Faculty evaluates
-      ↓
-MarksObtained
-Remarks
-Status = Graded
-GradedAt
-      ↓
-Save
-```
-
-------------------------------------------------------------------------
-
-# 10. Quick Revision
-
-``` text
-SOFT DELETE
-user.IsDeleted = true;
-
-ACTIVE
-user.IsActive = true;
-
-INACTIVE
-user.IsActive = false;
-
-REGISTER
-Check duplicate email
-Add user
-SaveChangesAsync()
-
-LOGIN
-Check email + password
-Check IsDeleted
-Check IsActive
-
-LOGOUT
-Return success message
-
-EVALUATION
-MarksObtained = marks
-Remarks = remarks
-Status = "Graded"
-GradedAt = DateTime.UtcNow
-
-CHANGE STATUS
-Pending / Submitted / Graded / Late
-
-AUTO PENDING SUBMISSIONS
-Create Assignment
-      ↓
-Find students
-      ↓
-foreach student
-      ↓
-Create Submission
-Status = Pending
-```
-
-------------------------------------------------------------------------
-
-# 11. Viva Questions
-
-### 1. What is soft delete?
-
-Soft delete keeps the record in the database and sets
-`IsDeleted = true`.
-
-### 2. Why use soft delete?
-
-It preserves the original database record.
-
-### 3. What is `IsActive`?
-
-It tells whether a user is active or inactive.
-
-### 4. Difference between `IsDeleted` and `IsActive`?
-
-`IsDeleted` indicates logical deletion. `IsActive` indicates whether the
-user is currently active.
-
-### 5. Why check duplicate email?
-
-To prevent two users from registering with the same email.
-
-### 6. What is HTTP 409?
-
-`409 Conflict` indicates a conflict such as an already existing email.
-
-### 7. What is HTTP 401?
-
-`401 Unauthorized` indicates that authentication is not valid.
-
-### 8. Why use `SaveChangesAsync()`?
-
-It saves EF Core changes to the database.
-
-### 9. Why save the assignment before creating submissions?
-
-Because the generated `AssignmentId` is required by each submission.
-
-### 10. Why create a submission for every student?
-
-To track each student's submission status.
-
-### 11. What is the initial status?
-
-`Pending`.
-
-### 12. What happens during evaluation?
-
-Marks and remarks are stored, status becomes `Graded`, and `GradedAt` is
-set.
-
-### 13. Why validate submission status?
-
-To prevent invalid status values.
-
-### 14. What are the valid statuses?
-
-``` text
+```text
 Pending
 Submitted
 Graded
 Late
 ```
 
-### 15. What is Dependency Injection?
+Not allowed:
 
-It provides required objects such as `CourseHubDbContext` to a class
-through its constructor.
-
-------------------------------------------------------------------------
-
-# 12. Exam Memory Sheet
-
-``` text
-LAB 10 = ADVANCED EF CORE FUNCTIONALITY
-
-1. Soft Delete
-   IsDeleted = true
-
-2. Active/Inactive
-   IsActive = true / false
-
-3. Registration
-   Check email → Add → Save → 201
-
-4. Login
-   Email + Password
-   IsDeleted check
-   IsActive check
-   200 / 401
-
-5. Logout
-   Simple success response
-
-6. Evaluation
-   Marks + Remarks
-   Status = Graded
-   GradedAt
-
-7. Change Status
-   Pending / Submitted / Graded / Late
-
-8. Faculty creates assignment
-   Save Assignment
-   Find active students
-   Create Submission for every student
-   Status = Pending
-   Save
-
-9. Migration
-   Add-Migration AddSubmissionPendingStatus
-   Update-Database
+```text
+ABC
+XYZ
+Completed
 ```
 
-------------------------------------------------------------------------
 
-## Source
+# Part E — Migration
 
-Based on the **Darshan University -- 2401CS521 Lab Manual**, Lab 10:
-**CRUD Using EF Core -- II**.
+create a migration.
 
-The source requirements are:
+## Step 1 — Add Migration
 
--   **A(1):** Add soft delete, active-inactive user, registration,
-    login, logout, assignment evaluation, submission status, etc.
--   **B(2):** When faculty uploads an assignment, automatically enter
-    registered students into the Submission table with default
-    submission status as pending.
+Package Manager Console:
+
+```powershell
+Add-Migration AddSubmissionPendingStatus
+```
+
+## Step 2 — Update Database
+
+```powershell
+Update-Database
+```
+
+
+
