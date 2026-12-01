@@ -345,6 +345,8 @@ Logout means ending the user's authenticated session.
 [HttpPost("logout")]
 public IActionResult Logout()
 {
+    //Server-side session data is cleared
+    HttpContext.Session.Clear();
     return Ok("Logout successful.");
 }
 ```
