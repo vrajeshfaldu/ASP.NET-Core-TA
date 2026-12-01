@@ -20,7 +20,7 @@ The main concepts covered are:
 
 # Part A — Advanced User Functionality
 
-## Q1(A) — Soft Delete
+## 1.1 — Soft Delete
 
 ### What is Soft Delete?
 
@@ -107,7 +107,7 @@ because that would permanently delete the record.
 
 ---
 
-# Q1(B) — Active / Inactive User
+# 1.2 — Active / Inactive User
 
 ## What is `IsActive`?
 
@@ -193,7 +193,7 @@ IsActive = false
 
 ---
 
-# Q1(C) — User Registration
+# 1.3 — User Registration
 
 ## What is User Registration?
 
@@ -252,7 +252,7 @@ public async Task<IActionResult> Register(User user)
 
 
 
-# Q1(D) — Login
+# 1.4 — Login
 
 ## What is Login?
 
@@ -331,7 +331,7 @@ Inactive user
 
 ---
 
-# Q1(E) — Logout
+# 1.5 — Logout
 
 ## What is Logout?
 
@@ -363,7 +363,7 @@ Logout()
 200 OK
 ```
 
-# Q1(F) — Assignment Evaluation
+# 1.6 — Assignment Evaluation
 
 ## What is Assignment Evaluation?
 
@@ -458,7 +458,7 @@ It stores the current time in **UTC**, which is generally preferred for storing 
 
 ---
 
-# Q1(G) — Submission Status
+# 1.7 — Submission Status
 
 ## What is Submission Status?
 
@@ -490,7 +490,7 @@ Graded
 ```
 
 
-# Q1(H) — Change Submission Status
+# 1.8 — Change Submission Status
 
 ## Why Change Status?
 
@@ -672,36 +672,6 @@ If the student submits after the deadline:
 Pending
    ↓
 Late
-```
-
----
-
-## Update the Database
-
-After changing the EF Core configuration, create a new migration:
-
-```powershell
-Add-Migration AddSubmissionPendingStatus
-```
-
-Then apply the migration to the database:
-
-```powershell
-Update-Database
-```
-
-### Migration Flow
-
-```text
-Change CourseHubDbContext.cs
-          ↓
-Add-Migration
-          ↓
-Migration Created
-          ↓
-Update-Database
-          ↓
-Database Updated
 ```
 
 ---
