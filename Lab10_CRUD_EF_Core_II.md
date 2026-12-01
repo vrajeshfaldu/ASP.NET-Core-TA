@@ -349,9 +349,9 @@ In this simple implementation:
 ```text
 POST /api/Users/logout
         ↓
-Logout()
+     Logout()
         ↓
-200 OK
+     200 OK
 ```
 
 # 1.6 — Assignment Evaluation
