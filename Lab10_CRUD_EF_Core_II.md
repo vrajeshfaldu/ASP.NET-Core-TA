@@ -473,22 +473,6 @@ For this lab, there are four valid statuses:
 | `Graded` | Faculty has evaluated |
 | `Late` | Student submitted late |
 
-## Submission Flow
-
-```text
-Assignment Created
-       ↓
-Pending
-       ↓
-Student submits
-       ↓
-Submitted
-       ↓
-Faculty evaluates
-       ↓
-Graded
-```
-
 
 # 1.8 — Change Submission Status
 
@@ -562,8 +546,6 @@ However, Lab 10 introduces a new status called:
 Pending
 ```
 
-Therefore, we must update the check constraint to allow `Pending`.
-
 ---
 
 ## Update `CourseHubDbContext.cs`
@@ -601,24 +583,7 @@ modelBuilder.Entity<Submission>(entity =>
 
 ---
 
-## Default Value vs Check Constraint
 
-These two configurations have different purposes.
-
-### `HasDefaultValue()`
-
-```csharp
-.HasDefaultValue("Pending");
-```
-
-It defines the **automatic starting value** when no status is provided.
-
-```text
-No Status Provided
-       ↓
-Default Value
-       ↓
-Pending
 ```
 
 ### `HasCheckConstraint()`
@@ -630,88 +595,6 @@ entity.HasCheckConstraint(
 );
 ```
 
-It defines the **allowed values** for the `Status` column.
-
-```text
-Status
-  ↓
-Is it Pending?
-Is it Submitted?
-Is it Graded?
-Is it Late?
-  ↓
-Yes → Allow
-No  → Reject
-```
-
-### Easy Way to Remember
-
-> **Default Value = What value should be used automatically?**
-
-> **Check Constraint = Which values are allowed?**
-
----
-
-## Submission Status Flow
-
-```text
-Pending
-   ↓
-Student submits assignment
-   ↓
-Submitted
-   ↓
-Faculty evaluates
-   ↓
-Graded
-```
-
-If the student submits after the deadline:
-
-```text
-Pending
-   ↓
-Late
-```
-
----
-
-## Quick Revision
-
-```text
-OLD DEFAULT
-Submitted
-
-NEW DEFAULT
-Pending
-```
-
-```text
-OLD ALLOWED STATUS
-Submitted
-Graded
-Late
-```
-
-```text
-NEW ALLOWED STATUS
-Pending
-Submitted
-Graded
-Late
-```
-
-### Remember
-
-```text
-HasDefaultValue()
-        ↓
-Automatic starting value
-
-HasCheckConstraint()
-        ↓
-Allowed values
-```
 # Part B — Automatically Create Pending Submissions
 
 # Q2 — Create Pending Submissions Automatically
