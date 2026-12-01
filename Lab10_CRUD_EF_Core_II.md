@@ -84,7 +84,7 @@ DELETE /api/Users/soft/5
           ↓
 Find user
           ↓
-User exists?
+      User exists?
      ↓ Yes       ↓ No
 Continue       404 not found
      ↓
@@ -133,9 +133,7 @@ This makes the user inactive.
 ```csharp
 // Changes the user's active or inactive status
 [HttpPut("active/{id}")]
-public async Task<IActionResult> ChangeActiveStatus(
-    int id,
-    bool isActive)
+public async Task<IActionResult> ChangeActiveStatus( int id, bool isActive)
 {
     var user = await _context.Users.FindAsync(id);
 
@@ -214,14 +212,15 @@ User enters details
         ↓
 Check whether email already exists
         ↓
-Email already exists?
+  Email already exists?
+
     ↓ Yes       ↓ No
   Conflict    Create user
                  ↓
-        IsActive = true
-        IsDeleted = false
+            IsActive = true
+            IsDeleted = false
                  ↓
-          Save to database
+            Save to database
                  ↓
              201 Created
 ```
@@ -280,9 +279,9 @@ Check password
 Check IsDeleted
        ↓
 Check IsActive
-       ↓
-Valid?
-   ↓ Yes       ↓ No
+        ↓
+      Valid?
+  ↓ Yes      ↓ No
   200 OK      401
 ```
 
@@ -291,9 +290,7 @@ Valid?
 ```csharp
 // Checks the user's email and password and performs login
 [HttpPost("login")]
-public async Task<IActionResult> Login(
-    string email,
-    string password)
+public async Task<IActionResult> Login(string email, string password)
 {
     var user = await _context.Users
         .FirstOrDefaultAsync(u =>
@@ -407,10 +404,7 @@ Add this method to `SubmissionsController`.
 ```csharp
 // Evaluates a student's assignment submission
 [HttpPut("evaluate/{id}")]
-public async Task<IActionResult> Evaluate(
-    int id,
-    int marks,
-    string remarks)
+public async Task<IActionResult> Evaluate(int id, int marks, string remarks)
 {
     var submission = await _context.Submissions.FindAsync(id);
 
@@ -492,9 +486,7 @@ Submitted → Graded
 ```csharp
 // Changes the status of a student's assignment submission
 [HttpPut("status/{id}")]
-public async Task<IActionResult> ChangeStatus(
-    int id,
-    string status)
+public async Task<IActionResult> ChangeStatus(int id, string status)
 {
     var validStatuses = new[]
     {
@@ -680,164 +672,7 @@ public async Task<IActionResult> Post(Assignment assignment)
 ```
 
 
----
 
-# Part C — Database Configuration
-
-## Q3 — Submission Default Status
-
-The `Submission.Status` property should have:
-
-```text
-Pending
-```
-
-as its default value.
-
-If the existing configuration is:
-
-```csharp
-modelBuilder.Entity<Submission>()
-    .Property(s => s.Status)
-    .HasDefaultValue("Submitted");
-```
-
-change it to:
-
-```csharp
-// Sets Pending as the default submission status
-modelBuilder.Entity<Submission>()
-    .Property(s => s.Status)
-    .HasDefaultValue("Pending");
-```
-
-## Why?
-
-Because a newly created submission should initially be:
-
-```text
-Pending
-```
-
-The student has not submitted the assignment yet.
-
----
-
-# Q4 — Update Submission Check Constraint
-
-The database may have a check constraint such as:
-
-```csharp
-modelBuilder.Entity<Submission>()
-    .ToTable(t => t.HasCheckConstraint(
-        "CK_Submission_Status",
-        "Status IN ('Submitted', 'Graded', 'Late')"));
-```
-
-This does **not** allow:
-
-```text
-Pending
-```
-
-Therefore, update it to:
-
-```csharp
-// Allows all valid submission statuses
-modelBuilder.Entity<Submission>()
-    .ToTable(t => t.HasCheckConstraint(
-        "CK_Submission_Status",
-        "Status IN ('Pending', 'Submitted', 'Graded', 'Late')"));
-```
-
-## Understanding Check Constraint
-
-A check constraint tells SQL Server:
-
-> Only allow values that satisfy this condition.
-
-Allowed:
-
-```text
-Pending
-Submitted
-Graded
-Late
-```
-
-Not allowed:
-
-```text
-ABC
-XYZ
-Completed
-```
-
-
-# Part E — Migration
-
-create a migration.
-
-## Step 1 — Add Migration
-
-Package Manager Console:
-
-```powershell
-Add-Migration AddSubmissionPendingStatus
-```
-
-## Step 2 — Update Database
-
-```powershell
-Update-Database
-```
-# Part B — Automatically Create Pending Submissions
-
-## Q2 — Pending Submissions
-
-When faculty creates an assignment, automatically create a **Submission** record for every active and non-deleted student.
-
-Initial status:
-
-```text
-Pending
-```
-
-### How to Do
-
-1. Create and save the assignment.
-2. Get all active, non-deleted students.
-3. Create one submission for each student.
-4. Set status to `Pending`.
-5. Save the submissions.
-
-```text
-Assignment Created
-       ↓
-Find Students
-       ↓
-Create Submission for Each
-       ↓
-Status = Pending
-```
-
----
-
-# Part C — Database Configuration
-
-## Q3 — Default Status
-
-Change the default `Submission.Status` from:
-
-```text
-Submitted
-```
-
-to:
-
-```text
-Pending
-```
 
 # Migration
 
