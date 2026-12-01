@@ -572,14 +572,6 @@ modelBuilder.Entity<Submission>(entity =>
 
 ```
 
-### `HasCheckConstraint()`
-
-```csharp
-entity.HasCheckConstraint(
-    "CK_Submissions_Status",
-    "[Status] IN ('Pending', 'Submitted', 'Graded', 'Late')"
-);
-```
 
 # Part B — Automatically Create Pending Submissions
 
