@@ -51,12 +51,6 @@ The record still exists in the database.
 - Maintains relationships with other records.
 - Allows the application to identify deleted records.
 
-### Simple Understanding
-
-Think of soft delete like **putting a file in the Recycle Bin**.
-
-The file still exists, but the application treats it as deleted.
-
 ### Controller Code
 
 ```csharp
