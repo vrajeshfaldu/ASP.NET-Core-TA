@@ -590,10 +590,10 @@ modelBuilder.Entity<Submission>(entity =>
 ---
 
 
-```
 
 
-# Part B — Automatically Create Pending Submissions
+
+#Part B — Automatically Create Pending Submissions
 
 # Q2 — Create Pending Submissions Automatically
 
@@ -606,6 +606,7 @@ The initial status should be:
 ```text
 Pending
 ```
+
 
 ## Why do we need this?
 
