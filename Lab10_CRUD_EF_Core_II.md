@@ -257,11 +257,15 @@ Faculty can provide:
 
 For example:
 
-| SubmissionId | MarksObtained | Status |
-|---|---:|---|
-| 1 | 85 | Graded |
+Before evaluation, the evaluation fields are empty. After faculty evaluates the submission, those fields are filled in.
 
-## Evaluation Flow
+| Field | Before Evaluation | After Evaluation |
+|---|---|---|
+| SubmissionId | 10 | 10 |
+| MarksObtained | — | 85 |
+| Remarks | — | Good work |
+| Status | pending | Graded |
+| GradedAt | — | Current UTC time |
 
 
 ## Controller Code
