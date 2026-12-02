@@ -477,6 +477,34 @@ For this lab, there are four valid statuses:
 | `Graded` | Faculty has evaluated |
 | `Late` | Student submitted late |
 
+```csharp
+// Changes the status of a student's assignment submission
+[HttpPut("status/{id}")]
+public async Task<IActionResult> ChangeStatus(int id, string status)
+{
+    var validStatuses = new[]
+    {
+        "Pending",
+        "Submitted",
+        "Graded",
+        "Late"
+    };
+
+    if (!validStatuses.Contains(status))
+        return BadRequest("Invalid submission status.");
+
+    var submission = await _context.Submissions.FindAsync(id);
+
+    if (submission == null)
+        return NotFound();
+
+    submission.Status = status;
+
+    await _context.SaveChangesAsync();
+
+    return Ok(submission);
+}
+```
 
 # 4. Important Database Changes
 
