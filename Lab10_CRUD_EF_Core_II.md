@@ -240,90 +240,7 @@ public IActionResult Logout()
     return Ok("Logout successful.");
 }
 ```
-
-
-# 1.6 — Assignment Evaluation
-
-## What is Assignment Evaluation?
-
-After a student submits an assignment, faculty can evaluate the submission.
-
-Faculty can provide:
-
-- Marks
-- Remarks
-- Status
-- Evaluation date
-
-For example:
-
-Before evaluation, the evaluation fields are empty. After faculty evaluates the submission, those fields are filled in.
-
-| Field | Before Evaluation | After Evaluation |
-|---|---|---|
-| SubmissionId | 10 | 10 |
-| MarksObtained | — | 85 |
-| Remarks | — | Good work |
-| Status | pending | Graded |
-| GradedAt | — | Current UTC time |
-
-
-## Controller Code
-
-Add this method to `SubmissionsController`.
-
-```csharp
-// Evaluates a student's assignment submission
-[HttpPut("evaluate/{id}")]
-public async Task<IActionResult> Evaluate(int id, int marks, string remarks)
-{
-    var submission = await _context.Submissions.FindAsync(id);
-
-    if (submission == null)
-        return NotFound();
-
-    submission.MarksObtained = marks;
-    submission.Remarks = remarks;
-    submission.Status = "Graded";
-    submission.GradedAt = DateTime.UtcNow;
-
-    await _context.SaveChangesAsync();
-
-    return Ok(submission);
-}
-```
-
-## Understanding
-
-Suppose:
-
-```text
-SubmissionId = 10
-```
-
-Faculty gives:
-
-```text
-Marks = 85
-Remarks = "Good work"
-```
-
-The database becomes:
-
-```text
-MarksObtained = 85
-Remarks = "Good work"
-Status = "Graded"
-GradedAt = current UTC time
-```
-
-### Why use `DateTime.UtcNow`?
-
-It stores the current time in **UTC**, which is generally preferred for storing timestamps in databases.
-
----
-
-# 1.7 — Submission Status
+# 1.6 — Submission Status
 
 ## What is Submission Status?
 
@@ -431,6 +348,89 @@ modelBuilder.Entity<Submission>(entity =>
 
 ---
 
+
+
+
+# 1.7 — Assignment Evaluation
+
+## What is Assignment Evaluation?
+
+After a student submits an assignment, faculty can evaluate the submission.
+
+Faculty can provide:
+
+- Marks
+- Remarks
+- Status
+- Evaluation date
+
+For example:
+
+Before evaluation, the evaluation fields are empty. After faculty evaluates the submission, those fields are filled in.
+
+| Field | Before Evaluation | After Evaluation |
+|---|---|---|
+| SubmissionId | 10 | 10 |
+| MarksObtained | — | 85 |
+| Remarks | — | Good work |
+| Status | pending | Graded |
+| GradedAt | — | Current UTC time |
+
+
+## Controller Code
+
+Add this method to `SubmissionsController`.
+
+```csharp
+// Evaluates a student's assignment submission
+[HttpPut("evaluate/{id}")]
+public async Task<IActionResult> Evaluate(int id, int marks, string remarks)
+{
+    var submission = await _context.Submissions.FindAsync(id);
+
+    if (submission == null)
+        return NotFound();
+
+    submission.MarksObtained = marks;
+    submission.Remarks = remarks;
+    submission.Status = "Graded";
+    submission.GradedAt = DateTime.UtcNow;
+
+    await _context.SaveChangesAsync();
+
+    return Ok(submission);
+}
+```
+
+## Understanding
+
+Suppose:
+
+```text
+SubmissionId = 10
+```
+
+Faculty gives:
+
+```text
+Marks = 85
+Remarks = "Good work"
+```
+
+The database becomes:
+
+```text
+MarksObtained = 85
+Remarks = "Good work"
+Status = "Graded"
+GradedAt = current UTC time
+```
+
+### Why use `DateTime.UtcNow`?
+
+It stores the current time in **UTC**, which is generally preferred for storing timestamps in databases.
+
+---
 
 #Part B — Automatically Create Pending Submissions
 
