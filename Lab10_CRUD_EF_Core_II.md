@@ -6,15 +6,11 @@ In this lab, we add **advanced functionality** to the CourseHub application usin
 
 The main concepts covered are:
 
-1. Soft Delete
-2. Active / Inactive Users
-3. User Registration
-4. User Login
-5. User Logout
-6. Assignment Evaluation
-7. Submission Status
-8. Automatically Creating Pending Submissions
-9. Migration and Database Updates
+1. Soft Delete, Active / Inactive Users
+2. User Registration and Login/Logout options
+3. Assignment Evaluation, Manage Submissions
+4. Automatically Creating Pending Submissions once assignment is created
+9. Modifying database schema for Status
 
 ---
 # Lab 10 – EF Core Methods Quick Revision
@@ -23,14 +19,14 @@ The main concepts covered are:
 
 | Method | Simple Explanation | Used For |
 |---|---|---|
-| `FindAsync(id)` | Finds a record using Primary Key. | Soft Delete, Active Status, Evaluation, Change Status |
-| `FirstOrDefaultAsync()` | Finds the first matching record or returns null. | Registration, Login |
-| `Where()` | Filters records based on conditions. | Get active, non-deleted students |
-| `ToListAsync()` | Gets all matching records as a list. | Fetch all active students |
-| `Add()` | Adds a new record to the database context. | Registration, Assignment, Submission |
-| `SaveChangesAsync()` | Saves changes to the database. | Insert and Update |
-| `Contains()` | Checks whether a value exists in a collection. | Validate submission status |
-| `Clear()` | Clears all session data. | Logout |
+| `FindAsync(id)` | Finds a record using Primary Key. 
+| `FirstOrDefaultAsync()` | Finds the first matching record or returns null. 
+| `Where()` | Filters records based on conditions. 
+| `ToListAsync()` | Gets all matching records as a list.
+| `Add()` | Adds a new record to the database context. 
+| `SaveChangesAsync()` | Saves changes to the database. 
+| `Contains()` | Checks whether a value exists in a collection.
+| `Clear()` | Clears all session data. 
 
 
 
@@ -482,49 +478,6 @@ For this lab, there are four valid statuses:
 | `Late` | Student submitted late |
 
 
-# 1.8 — Change Submission Status
-
-## Why Change Status?
-
-Sometimes the application needs to change the submission status manually.
-
-For example:
-
-```text
-Pending → Submitted
-Submitted → Graded
-```
-
-## Controller Code
-
-```csharp
-// Changes the status of a student's assignment submission
-[HttpPut("status/{id}")]
-public async Task<IActionResult> ChangeStatus(int id, string status)
-{
-    var validStatuses = new[]
-    {
-        "Pending",
-        "Submitted",
-        "Graded",
-        "Late"
-    };
-
-    if (!validStatuses.Contains(status))
-        return BadRequest("Invalid submission status.");
-
-    var submission = await _context.Submissions.FindAsync(id);
-
-    if (submission == null)
-        return NotFound();
-
-    submission.Status = status;
-
-    await _context.SaveChangesAsync();
-
-    return Ok(submission);
-}
-```
 # 4. Important Database Changes
 
 Before implementing Lab 10, we need to make changes to our existing database configuration.
