@@ -29,10 +29,6 @@ The main concepts covered are:
 | `Clear()` | Clears all session data. 
 
 
-
-
-
-
 **Note:** `Contains()` and `Clear()` are C# methods, not EF Core database methods.
 # Part A — Advanced User Functionality
 
@@ -86,25 +82,6 @@ public async Task<IActionResult> SoftDelete(int id)
     return Ok(user);
 }
 ```
-
-### Flow
-
-```text
-DELETE /api/Users/soft/5
-          ↓
-Find user
-          ↓
-      User exists?
-     ↓ Yes       ↓ No
-Continue       404 not found
-     ↓
-IsDeleted = true
-     ↓
-SaveChangesAsync()
-     ↓
-200 OK
-```
-
 ### Important Point
 
 We are **not** doing:
@@ -158,46 +135,6 @@ public async Task<IActionResult> ChangeActiveStatus( int id, bool isActive)
 }
 ```
 
-### Example Request
-
-```text
-PUT /api/Users/active/5?isActive=false
-```
-
-This changes User `5` to inactive.
-
-### Understanding
-
-There are two different concepts:
-
-```text
-IsDeleted
-    ↓
-Is the record logically deleted?
-
-IsActive
-    ↓
-Can the user currently use the application?
-```
-
-For example:
-
-```text
-User A
-IsDeleted = false
-IsActive = true
-→ Normal active user
-
-User B
-IsDeleted = false
-IsActive = false
-→ Existing but inactive user
-
-User C
-IsDeleted = true
-IsActive = false
-→ Logically deleted user
-```
 
 ---
 
@@ -214,26 +151,6 @@ The user provides information such as:
 - Password
 
 The information is then stored in the `Users` table.
-
-## Registration Flow
-
-```text
-User enters details
-        ↓
-Check whether email already exists
-        ↓
-  Email already exists?
-
-    ↓ Yes       ↓ No
-  Conflict    Create user
-                 ↓
-            IsActive = true
-            IsDeleted = false
-                 ↓
-            Save to database
-                 ↓
-             201 Created
-```
 
 ## Controller Code
 
@@ -277,24 +194,6 @@ The application checks:
 3. Is the user active?
 4. Is the password correct?
 
-## Login Flow
-
-```text
-Email + Password
-       ↓
-Find user
-       ↓
-Check password
-       ↓
-Check IsDeleted
-       ↓
-Check IsActive
-        ↓
-      Valid?
-  ↓ Yes      ↓ No
-  200 OK      401
-```
-
 ## Controller Code
 
 ```csharp
@@ -320,22 +219,6 @@ public async Task<IActionResult> Login(string email, string password)
 
 Inactive users cannot log in.
 
-### Result
-
-```text
-Valid user
-   ↓
-200 OK
-
-Invalid credentials
-   ↓
-401 Unauthorized
-
-Inactive user
-   ↓
-401 Unauthorized
-```
-
 ---
 
 # 1.5 — Logout
@@ -358,17 +241,6 @@ public IActionResult Logout()
 }
 ```
 
-## Understanding
-
-In this simple implementation:
-
-```text
-POST /api/Users/logout
-        ↓
-     Logout()
-        ↓
-     200 OK
-```
 
 # 1.6 — Assignment Evaluation
 
@@ -391,21 +263,6 @@ For example:
 
 ## Evaluation Flow
 
-```text
-Student submits assignment
-          ↓
-Faculty evaluates
-          ↓
-Enter marks
-          ↓
-Enter remarks
-          ↓
-Status = Graded
-          ↓
-GradedAt = Current UTC Time
-          ↓
-Save to database
-```
 
 ## Controller Code
 
@@ -569,9 +426,6 @@ modelBuilder.Entity<Submission>(entity =>
 | `Late` | Student submitted after the deadline |
 
 ---
-
-
-
 
 
 #Part B — Automatically Create Pending Submissions
