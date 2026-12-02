@@ -17,8 +17,8 @@ The main concepts covered are:
 
 ## 1. Methods Used in Lab 10
 
-| Method | Simple Explanation | Used For |
-|---|---|---|
+| Method | Simple Explanation 
+|---|---
 | `FindAsync(id)` | Finds a record using Primary Key. 
 | `FirstOrDefaultAsync()` | Finds the first matching record or returns null. 
 | `Where()` | Filters records based on conditions. 
