@@ -17,7 +17,27 @@ The main concepts covered are:
 9. Migration and Database Updates
 
 ---
+# Lab 10 – EF Core Methods Quick Revision
 
+## 1. Methods Used in Lab 10
+
+| Method | Simple Explanation | Used For |
+|---|---|---|
+| `FindAsync(id)` | Finds a record using Primary Key. | Soft Delete, Active Status, Evaluation, Change Status |
+| `FirstOrDefaultAsync()` | Finds the first matching record or returns null. | Registration, Login |
+| `Where()` | Filters records based on conditions. | Get active, non-deleted students |
+| `ToListAsync()` | Gets all matching records as a list. | Fetch all active students |
+| `Add()` | Adds a new record to the database context. | Registration, Assignment, Submission |
+| `SaveChangesAsync()` | Saves changes to the database. | Insert and Update |
+| `Contains()` | Checks whether a value exists in a collection. | Validate submission status |
+| `Clear()` | Clears all session data. | Logout |
+
+
+
+
+
+
+**Note:** `Contains()` and `Clear()` are C# methods, not EF Core database methods.
 # Part A — Advanced User Functionality
 
 ## 1.1 — Soft Delete
